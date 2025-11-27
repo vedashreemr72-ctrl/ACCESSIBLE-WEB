@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Accessible Reader MVP</title>
+</head>
+<body>
+
+<h2>Accessible Reader MVP</h2>
+
+<h3>Upload PDF</h3>
+<input type="file" id="pdfInput" accept="application/pdf"/>
+<button onclick="uploadPDF()">Extract Text</button>
+
+<h3>Extracted Text</h3>
+<textarea id="originalText" rows="10" cols="80"></textarea>
+
+<h3>Listen Audio</h3>
+<button onclick="makeAudio('en')">🔊 English</button>
+<button onclick="makeAudio('hi')">🔊 Hindi</button>
+<button onclick="makeAudio('kn')">🔊 Kannada</button>
+<button onclick="makeAudio('ta')">🔊 Tamil</button>
+
+<h3>Translate Text</h3>
+<select id="translateSelect">
+  <option value="">--Select Language--</option>
+  <option value="hi">Hindi</option>
+  <option value="kn">Kannada</option>
+  <option value="ta">Tamil</option>
+</select>
+<button onclick="translateText()">🌍 Translate</button>
+
+<h3>Translated Output</h3>
+<textarea id="translatedText" rows="5" cols="80"></textarea>
+
+<h3>Audio Player</h3>
+<audio id="audioPlayer" controls></audio>
+
+<script>
+const BASE_URL = "http://127.0.0.1:5000";
+
+// Upload PDF
+async function uploadPDF(){
+  const file = document.getElementById("pdfInput").files[0];
+  if(!file){
+    alert("Select PDF first!");
+    return;
+  }
+  const fd = new FormData();
+  fd.append("pdf", file);
+
+  try{
+    const res = await fetch(BASE_URL + "/upload-pdf", {method: "POST", body: fd});
+    const data = await res.json();
+    if(data.text) document.getElementById("originalText").value = data.text;
+    else alert(data.error || "Extract failed");
+  } catch{
+    alert("Cannot connect to backend!");
+  }
+}
+
+// Create Audio
+async function makeAudio(lang){
+  const text = document.getElementById("originalText").value.trim();
+  if(!text){
+    alert("Extract text first!");
+    return;
+  }
+  try{
+    await fetch(BASE_URL + "/text-to-audio", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text, lang})
+    });
+
+    // Set audio player to play file
+    document.getElementById("audioPlayer").src = BASE_URL + "/audio?t=" + Date.now();
+  } catch{
+    alert("Audio not working!");
+  }
+}
+
+// Translate
+async function translateText(){
+  const text = document.getElementById("originalText").value.trim();
+  const target_lang = document.getElementById("translateSelect").value;
+  if(!target_lang){
+    alert("Select a language!");
+    return;
+  }
+  try{
+    const res = await fetch(BASE_URL + "/translate", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text, target_lang})
+    });
+    const data = await res.json();
+    if(data.translated) document.getElementById("translatedText").value = data.translated;
+    else alert("Translation failed");
+  } catch{
+    alert("Translate not working!");
+  }
+}
+</script>
+
+</body>
+</html>
